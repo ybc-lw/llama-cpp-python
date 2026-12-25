@@ -69,27 +69,35 @@ jobs:
           python -c "import llama_cpp; print('llama-cpp-python:', llama_cpp.__version__)"
           python -c "from llama_cpp import Llama; print('Llama import successful')"
 
+
       - name: Verify OpenBLAS linkage
         run: |
-          CPU_LIB=$(find "$(python -c 'import llama_cpp, os; print(os.path.join(os.path.dirname(llama_cpp.__file__), "lib"))')" \
-            -name 'libggml-cpu*.so*' \
+          LIB_DIR="$(python -c 'import llama_cpp, os; print(os.path.join(os.path.dirname(llama_cpp.__file__), "lib"))')"
+
+          echo "Library directory: $LIB_DIR"
+          echo "Available libraries:"
+          ls -lah "$LIB_DIR"
+
+          BLAS_LIB=$(find "$LIB_DIR" \
             -type f \
+            -name 'libggml-blas.so*' \
             | head -n 1)
 
-          if [ -z "$CPU_LIB" ]; then
-            echo "ERROR: CPU backend library not found"
+          if [ -z "$BLAS_LIB" ]; then
+            echo "ERROR: ggml-blas backend was not built"
             exit 1
           fi
 
-          echo "CPU backend: $CPU_LIB"
-          ldd "$CPU_LIB"
+          echo "BLAS backend: $BLAS_LIB"
 
-          if ! ldd "$CPU_LIB" | grep -qi openblas; then
+          ldd "$BLAS_LIB"
+
+          if ! ldd "$BLAS_LIB" | grep -qi 'openblas'; then
             echo "ERROR: OpenBLAS is not dynamically linked"
             exit 1
           fi
 
-          echo "OpenBLAS linkage verified."
+          echo "OpenBLAS dynamic linkage verified."
 
       - name: Upload wheel
         uses: actions/upload-artifact@v4
